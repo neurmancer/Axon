@@ -272,6 +272,10 @@ int main(void)
     write_text("db/local/alpha-1-1/desc", "%NAME%\nalpha\n\n%VERSION%\n");
     assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_DB_INVALID);
     write_text("db/local/alpha-1-1/desc", alpha);
+    write_text("db/local/beta-1-1/files", "");
+    assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_OK);
+    assert(unlink("db/local/beta-1-1/files") == 0);
+    assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_DB_INVALID);
     write_text("db/local/beta-1-1/files", "%FILES%\n../../outside\n\n");
     assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_DB_INVALID);
     write_text("db/local/beta-1-1/files", "%FILES%\n\n");

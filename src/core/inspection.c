@@ -383,6 +383,9 @@ static int description(const char *text, const char *directory)
 
 static int file_records(const char *text)
 {
+    if(*text == '\0') {
+        return(1);
+    }
     if(strncmp(text, "%FILES%\n", 8) != 0) {
         return(0);
     }
