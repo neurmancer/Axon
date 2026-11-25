@@ -278,6 +278,17 @@ int main(void)
     assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_DB_INVALID);
     write_text("db/local/beta-1-1/files", "%FILES%\n../../outside\n\n");
     assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_DB_INVALID);
+    const char *malformed_files[] = {
+        "%FILES%\nbin/tool\n",
+        "%FILES%\n\n%FILES%\nother\n\n",
+        "%FILES%\n%BACKUP%\netc/config\thash\n\n",
+        "%FILES%\n\n%BACKUP%\netc/config\n\n",
+        "%FILES%\n\n%BACKUP%\netc/config\thash\n"
+    };
+    for(size_t index = 0; index < sizeof(malformed_files) / sizeof(*malformed_files); index++) {
+        write_text("db/local/beta-1-1/files", malformed_files[index]);
+        assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_DB_INVALID);
+    }
     write_text("db/local/beta-1-1/files", "%FILES%\n\n");
     repository(1);
     assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_DB_INVALID);

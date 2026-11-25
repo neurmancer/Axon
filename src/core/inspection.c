@@ -393,28 +393,50 @@ static int file_records(const char *text)
     if(copy == NULL) {
         return(0);
     }
-    int valid = 1, files = 0;
-    char *save = NULL;
-    for(char *line = strtok_r(copy, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
-        if(*line == '%') {
-            if(strcmp(line, "%FILES%") != 0 && strcmp(line, "%BACKUP%") != 0) {
+    int valid = 1, section = 0, ended = 0;
+    char *cursor = copy + 8;
+    while(*cursor) {
+        char *line = cursor;
+        char *newline = strchr(cursor, '\n');
+        if(newline == NULL) {
+            valid = 0;
+            break;
+        }
+        *newline = '\0';
+        cursor = newline + 1;
+        if(!*line) {
+            ended = 1;
+            if(!*cursor) {
+                break;
+            }
+            if(section != 0 || strncmp(cursor, "%BACKUP%\n", 9) != 0) {
                 valid = 0;
                 break;
             }
-            files = 1;
+            section = 1;
+            ended = 0;
+            cursor += 9;
             continue;
         }
-        char *tab = strchr(line, '\t');
-        if(tab != NULL) {
+        if(strcmp(line, "%FILES%") == 0 || strcmp(line, "%BACKUP%") == 0) {
+            valid = 0;
+            break;
+        }
+        if(section == 1) {
+            char *tab = strchr(line, '\t');
+            if(tab == NULL || !tab[1] || strchr(tab + 1, '\t') != NULL) {
+                valid = 0;
+                break;
+            }
             *tab = '\0';
         }
-        if(!files || !safe_name(line)) {
+        if(!safe_name(line)) {
             valid = 0;
             break;
         }
     }
     free(copy);
-    return(valid);
+    return(valid && ended);
 }
 
 alpm_errno_t axon_maintenance_records(axon_alpm_t *core, int repositories,
