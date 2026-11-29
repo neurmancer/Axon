@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static int selected(axon_alpm_t *core, const axon_query_t *query, alpm_pkg_t *package)
@@ -161,6 +162,37 @@ static int show(axon_alpm_t *core, const axon_query_t *query, alpm_pkg_t *packag
     return(0);
 }
 
+static char *ownership_path(const char *target)
+{
+    struct stat existing;
+    if(strchr(target, '/') != NULL || lstat(target, &existing) == 0) {
+        return(strdup(target));
+    }
+    const char *path = getenv("PATH");
+    if(path != NULL && target[0] != '\0') {
+        const char *part = path;
+        for(;;) {
+            const char *end = strchr(part, ':');
+            size_t length = end != NULL ? (size_t)(end - part) : strlen(part);
+            char *candidate = NULL;
+            if(length > INT_MAX || asprintf(&candidate, "%.*s%s%s", (int)length, part,
+                    length ? "/" : "", target) < 0) {
+                return(NULL);
+            }
+            struct stat info;
+            if(stat(candidate, &info) == 0 && S_ISREG(info.st_mode) && access(candidate, X_OK) == 0) {
+                return(candidate);
+            }
+            free(candidate);
+            if(end == NULL) {
+                break;
+            }
+            part = end + 1;
+        }
+    }
+    return(strdup(target));
+}
+
 static int ownership(axon_alpm_t *core, const axon_query_t *query, int count, char **targets)
 {
     const alpm_list_t *packages = NULL;
@@ -170,7 +202,7 @@ static int ownership(axon_alpm_t *core, const axon_query_t *query, int count, ch
     int status = 0;
     const char *root = alpm_option_get_root(core->handle);
     for(int index = 0; index < count; index++) {
-        char *copy = strdup(targets[index]);
+        char *copy = ownership_path(targets[index]);
         if(copy == NULL) {
             return(1);
         }

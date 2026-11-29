@@ -234,7 +234,7 @@ int main(void)
     assert(strcmp(output, "archive-fixture\n") == 0);
     char *archive_mixed[] = {binary, "--config", "pacman.conf", "-Qp", "pacman.conf", "fixture.pkg.tar", NULL};
     run(archive_mixed, 1, "archive-fixture 3-1\n");
-    const char *invalid_queries[] = {"-Qpu", "-Qps", "-Qpk", "-Qpe", "-Qpo", "-Sp", "-Sq", "-Uq"};
+    const char *invalid_queries[] = {"-Qpu", "-Qps", "-Qpk", "-Qpe", "-Qpo", "-Qou", "-Sp", "-Sq", "-Uq"};
     for(size_t index = 0; index < sizeof(invalid_queries) / sizeof(*invalid_queries); index++) {
         char *arguments[] = {binary, (char *)invalid_queries[index], "fixture.pkg.tar", NULL};
         run(arguments, 2, "incompatible operation");

@@ -225,7 +225,7 @@ int main(int argc, char **argv)
         invalid |= (filters && !query) || (view.foreign && view.native)
             || (view.explicit_only && view.dependencies);
         invalid |= (view.files || view.owns || view.check) && !query;
-        invalid |= view.owns && (count == 0 || filters);
+        invalid |= view.owns && (count == 0 || filters || view.upgrades);
         invalid |= (info || view.search || view.groups) && !(query || sync);
         invalid |= view.check > 2 || view.groups > 2 || (view.checksums && view.check != 2);
         invalid |= view.upgrades > 1;

@@ -214,6 +214,23 @@ int main(void)
     compare("-Q", "alpha");
     compare("-Qs", "Alpha");
     compare("-Qo", "root/bin/tool");
+    char *old_path = getenv("PATH") ? strdup(getenv("PATH")) : NULL;
+    assert(chmod("root/bin/tool", 0755) == 0);
+    assert(setenv("PATH", "missing:root/bin", 1) == 0);
+    char path_output[32768];
+    assert(run(binary, "-Qo", "tool", NULL, path_output, sizeof(path_output)) == 0);
+    assert(strstr(path_output, "/root/bin/tool is owned by alpha 1-1"));
+    assert(run(binary, "-Qoq", "tool", NULL, path_output, sizeof(path_output)) == 0);
+    assert(strcmp(path_output, "alpha\n") == 0);
+    assert(chmod("root/bin/tool", 0644) == 0);
+    assert(run(binary, "-Qo", "tool", NULL, path_output, sizeof(path_output)) == 1);
+    if(old_path != NULL) {
+        assert(setenv("PATH", old_path, 1) == 0);
+    }
+    else {
+        assert(unsetenv("PATH") == 0);
+    }
+    free(old_path);
     compare("-Qq", NULL);
     compare("-Qsq", "Alpha");
     compare("-Qoq", "root/bin/tool");

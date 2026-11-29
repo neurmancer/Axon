@@ -1,4 +1,4 @@
-.TH AXON 1 "2026-10-13" "Axon 0.1.0" "User Commands"
+.TH AXON 1 "2026-11-30" "Axon 0.1.0" "User Commands"
 .SH NAME
 axon \- manage NeurOS packages with libalpm
 .SH SYNOPSIS
@@ -84,7 +84,24 @@ With \-Q, list installed paths for the selected packages or all installed packag
 .BR \-o ", " \-\-owns
 With \-Q, find installed owners of the supplied paths. At least one path is required.
 Parent paths are resolved while the final symlink retains its identity.
-Bare executable names are not searched through PATH.
+If a bare name does not exist in the current directory, PATH is searched for
+the first executable regular file. Empty PATH components mean the current directory.
+Ownership cannot be combined with upgrade or package-selection filters.
+.TP
+.BR \-u ", " \-\-upgrades
+With \-Q, list installed packages with newer versions in cached repositories.
+Existing package-selection filters can narrow the result. No refresh occurs;
+an empty result exits with status 1.
+.TP
+.BR \-p ", " \-\-file
+With \-Q, inspect one or more package archives. Combine with \-i for metadata,
+\-l for archive-relative paths, or \-q for package names. Archive inspection
+does not verify signatures or establish trust for installation. Invalid archives
+cause failure while remaining arguments are processed.
+.TP
+.BR \-q ", " \-\-quiet
+Print names only for supported queries, or paths only with \-Ql. Package
+details and error diagnostics remain visible.
 .TP
 .BR \-g ", " \-\-groups
 With \-Q, list installed group members. With \-S and no group arguments, list
@@ -131,6 +148,9 @@ Inspection neither repairs files nor removes database locks.
 Without query modifiers, install repository packages or groups.
 Targets may be qualified as REPOSITORY/NAME. All eligible group members are
 expanded into the approval plan; a numeric group subset chooser is not provided.
+Targets may also name virtual providers or contain version constraints, such as
+\(aqpackage>=2\(aq; quote constraints to prevent shell interpretation. When several
+providers are eligible, Axon may prompt for a selection.
 .TP
 .BR \-U ", " \-\-upgrade
 Install local package archives. Despite its long option name, this operation
@@ -146,6 +166,7 @@ With \-S, refresh repositories. Repeat to force refresh.
 .BR \-u ", " \-\-sysupgrade
 With \-S, prepare a full system upgrade. \-Su uses cached repositories;
 \-Syu requires a successful refresh before preparation.
+Additional package targets can be included in the same prepared transaction.
 .TP
 .B \-\-needed
 With repository installs, local archives or full upgrades, skip already-current packages.
@@ -276,7 +297,8 @@ Success, including a search with no matches.
 .TP
 .B 1
 Configuration, privilege, backend, transaction, inspection or output failure;
-a missing requested package; or a declined/cancelled mutation.
+a missing requested package; an upgrade query with no matches; or a
+declined/cancelled mutation.
 .TP
 .B 2
 Invalid options, combinations or required arguments.
@@ -305,6 +327,9 @@ axon \-Qi pacman glibc
 axon \-Qs '^pacman$'
 axon \-Ss '^pacman$'
 axon \-Qo /usr/bin/pacman
+axon \-Qo pacman
+axon \-Quq
+axon \-Qip ./package.pkg.tar.zst
 axon \-Qkk \-\-checksums pacman
 axon \-\-check-db
 axon \-\-config /path/to/pacman.conf \-Q
