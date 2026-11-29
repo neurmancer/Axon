@@ -5,12 +5,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void retain_message(axon_operation_result_t *result, const char *message)
+static void retain_message(axon_operation_result_t *result, const char *message, int line)
 {
-    size_t length = strlen(message) + 1;
-    char *copy = malloc(length);
+    size_t length = strlen(message);
+    if(line && length > 0 && message[length - 1] == '\n') {
+        length--;
+    }
+    char *copy = malloc(length + 1);
     if(copy != NULL) {
         memcpy(copy, message, length);
+        copy[length] = '\0';
     }
     if(copy == NULL || alpm_list_append(&result->diagnostics, copy) == NULL) {
         free(copy);
@@ -108,10 +112,10 @@ static void event(void *context, alpm_event_t *value)
             result->completed_packages++;
         }
         if(value->type == ALPM_EVENT_SCRIPTLET_INFO && value->scriptlet_info.line != NULL) {
-            retain_message(result, value->scriptlet_info.line);
+            retain_message(result, value->scriptlet_info.line, 1);
         }
         if(value->type == ALPM_EVENT_HOOK_RUN_START && value->hook_run.name != NULL) {
-            retain_message(result, value->hook_run.name);
+            retain_message(result, value->hook_run.name, 0);
         }
     }
     if(operation->callbacks.event != NULL) {

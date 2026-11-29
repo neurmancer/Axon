@@ -50,6 +50,9 @@ static void backend(int scenario)
     assert((result.execution_errors != 0) == (scenario != 5));
     assert(result.cleanup_error == ALPM_ERR_OK && !result.diagnostics_incomplete);
     assert(contains(&result, scenario == 2 ? "scriptlet-diagnostic" : "helper-diagnostic"));
+    if(scenario == 2) {
+        assert(!contains(&result, "scriptlet-diagnostic\n"));
+    }
     assert(axon_operation_free(&operation, &cleanup) == AXON_OPERATION_OK);
     assert(result.diagnostics != NULL);
     axon_operation_result_clear(&cleanup);
@@ -101,6 +104,9 @@ static void cli(int scenario)
     assert((strstr(text, "package processing completed (1 package operations)") != NULL)
         == (scenario != 0 && scenario != 5));
     assert(strstr(text, scenario == 2 ? "scriptlet-diagnostic" : "helper-diagnostic") != NULL);
+    if(scenario == 2) {
+        assert(strstr(text, "scriptlet-diagnostic\\x0a") == NULL);
+    }
 }
 
 static int remove_path(const char *path, const struct stat *info, int type, struct FTW *walk)

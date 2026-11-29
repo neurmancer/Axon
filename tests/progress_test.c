@@ -8,6 +8,41 @@
 
 static char output[8192];
 
+static void capture_scriptlet(void)
+{
+    int descriptors[2];
+    assert(pipe(descriptors) == 0);
+    pid_t child = fork();
+    assert(child >= 0);
+    if(child == 0) {
+        close(descriptors[0]);
+        assert(dup2(descriptors[1], STDERR_FILENO) >= 0);
+        close(descriptors[1]);
+        alpm_event_t value = {.scriptlet_info = {.type = ALPM_EVENT_SCRIPTLET_INFO,
+            .line = "Running build hook: [kms]\n"}};
+        event(NULL, &value);
+        value.scriptlet_info.line = "unterminated";
+        event(NULL, &value);
+        value.scriptlet_info.line = "unsafe\033[2J\nembedded\n";
+        event(NULL, &value);
+        assert(!interrupted && fflush(stderr) == 0);
+        _exit(0);
+    }
+    close(descriptors[1]);
+    size_t used = 0;
+    ssize_t count;
+    while((count = read(descriptors[0], output + used, sizeof(output) - used - 1)) > 0) {
+        used += (size_t)count;
+        assert(used < sizeof(output) - 1);
+    }
+    assert(count == 0);
+    output[used] = '\0';
+    close(descriptors[0]);
+    int status;
+    assert(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    assert(strcmp(output, "Running build hook: [kms]\nunterminated\nunsafe\\x1b[2J\\x0aembedded\n") == 0);
+}
+
 static void capture(int monochrome, int redirected)
 {
     int reader, writer, descriptors[2];
@@ -60,6 +95,7 @@ static void capture(int monochrome, int redirected)
 int main(void)
 {
     assert(setlocale(LC_CTYPE, "C.UTF-8"));
+    capture_scriptlet();
     capture(0, 0);
     assert(strstr(output, "\\x1b]52;c;bad\\x07") && !strstr(output, "\033]52;"));
     assert(strstr(output, AXON_BLUE) && strstr(output, AXON_PURPLE) && strstr(output, AXON_GREEN));

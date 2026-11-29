@@ -174,9 +174,20 @@ static void event(void *context, alpm_event_t *value)
     (void)context;
     if(value->type == ALPM_EVENT_SCRIPTLET_INFO) {
         finish_progress();
-        if(axon_fprintf(stderr, "%s\n", value->scriptlet_info.line) < 0) {
+        const char *line = value->scriptlet_info.line;
+        char *copy = strdup(line != NULL ? line : "(unavailable)");
+        if(copy == NULL) {
+            interrupted = SIGPIPE;
+            return;
+        }
+        size_t length = strlen(copy);
+        if(length > 0 && copy[length - 1] == '\n') {
+            copy[length - 1] = '\0';
+        }
+        if(axon_fprintf(stderr, "%s\n", copy) < 0) {
             interrupted = SIGPIPE;
         }
+        free(copy);
     }
 }
 
