@@ -3,6 +3,7 @@
 #include "operation_internal.h"
 #include "alpm_extra.h"
 #include "alpm_internal.h"
+#include "maintenance.h"
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -39,6 +40,7 @@ axon_privilege_result_t __wrap_axon_privilege_check(int require_root)
 static int fail_cleanup;
 static int commit_log;
 static int cleanup_signal;
+static int preflight_signal, commit_calls;
 static int allocation_enabled;
 static size_t allocation_count, allocation_failure;
 
@@ -89,10 +91,26 @@ static void emit_log(axon_alpm_t *core, alpm_loglevel_t level, const char *forma
 alpm_errno_t __real_axon_alpm_transaction_commit(axon_alpm_t *core, axon_alpm_problem_t *problem);
 alpm_errno_t __wrap_axon_alpm_transaction_commit(axon_alpm_t *core, axon_alpm_problem_t *problem)
 {
+    commit_calls++;
     alpm_errno_t error = __real_axon_alpm_transaction_commit(core, problem);
     if(commit_log && error == ALPM_ERR_OK) {
         emit_log(core, commit_log == 1 ? ALPM_LOG_WARNING : ALPM_LOG_ERROR,
                  "helper fixture exited with status %d\n", 7);
+    }
+    return(error);
+}
+
+alpm_errno_t __real_axon_maintenance_writable(axon_alpm_t *core,
+    const alpm_list_t *additions, const alpm_list_t *removals,
+    axon_maintenance_message_t message, void *context);
+alpm_errno_t __wrap_axon_maintenance_writable(axon_alpm_t *core,
+    const alpm_list_t *additions, const alpm_list_t *removals,
+    axon_maintenance_message_t message, void *context)
+{
+    alpm_errno_t error = __real_axon_maintenance_writable(core, additions, removals, message, context);
+    if(preflight_signal) {
+        preflight_signal = 0;
+        assert(raise(SIGUSR1) == 0);
     }
     return(error);
 }
@@ -805,6 +823,15 @@ int main(void)
     stop = 1;
     EXPECT(axon_operation_commit(operation, &approved, &result), AXON_OPERATION_CANCELLED);
     assert(!result.may_have_changes);
+    release(&operation);
+    stop = 0;
+    EXPECT(axon_operation_prepare(config, &request, &operation, &result), AXON_OPERATION_OK);
+    approved = approval(operation);
+    int commits_before_preflight = commit_calls;
+    preflight_signal = 1;
+    EXPECT(axon_operation_commit(operation, &approved, &result), AXON_OPERATION_CANCELLED);
+    assert(result.cancelled && !result.may_have_changes && !result.committed);
+    assert(commit_calls == commits_before_preflight && access("db/db.lck", F_OK) != 0);
     release(&operation);
     stop = 0;
     EXPECT(axon_operation_prepare(config, &request, &operation, &result), AXON_OPERATION_OK);

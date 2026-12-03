@@ -573,6 +573,11 @@ axon_operation_status_t axon_operation_commit(axon_operation_t *operation,
         finish(operation, result);
         return(result->status);
     }
+    cancellation(operation, result);
+    if(result->cancelled) {
+        finish(operation, result);
+        return(result->status);
+    }
     axon_alpm_problem_t problem = {0};
     result->may_have_changes = operation->plan.count != 0;
     operation->busy = 1;

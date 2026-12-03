@@ -355,11 +355,24 @@ static char *read_record(int descriptor)
 
 static char *field(const char *text, const char *key)
 {
-    const char *value = strstr(text, key);
-    if(value == NULL || (value != text && value[-1] != '\n') || strstr(value + strlen(key), key) != NULL) {
+    const char *value = NULL;
+    size_t key_size = strlen(key);
+    for(const char *line = text; *line;) {
+        if(strncmp(line, key, key_size) == 0) {
+            if(value != NULL) {
+                return(NULL);
+            }
+            value = line + key_size;
+        }
+        const char *newline = strchr(line, '\n');
+        if(newline == NULL) {
+            break;
+        }
+        line = newline + 1;
+    }
+    if(value == NULL) {
         return(NULL);
     }
-    value += strlen(key);
     size_t size = strcspn(value, "\n");
     if(!size || value[size] != '\n' || value[size + 1] != '\n') {
         return(NULL);

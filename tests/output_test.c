@@ -6,8 +6,10 @@
 #include <inttypes.h>
 #include <limits.h>
 #include <locale.h>
+#include <pty.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 int main(void)
 {
@@ -34,8 +36,19 @@ int main(void)
     assert(strcmp(output, "x\\x1b[2J 4 -5 6 7 8 9 1.25 %\n") == 0);
     free(output);
     assert(!axon_output_failed());
-    assert(strcmp(axon_color(stdout, AXON_BLUE), "") == 0);
-    assert(setenv("NO_COLOR", "1", 1) == 0 && strcmp(axon_color(stderr, AXON_GREEN), "") == 0);
+    assert(setenv("TERM", "xterm", 1) == 0 && unsetenv("NO_COLOR") == 0);
+    stream = tmpfile();
+    assert(stream && strcmp(axon_color(stream, AXON_BLUE), "") == 0);
+    assert(fclose(stream) == 0);
+    int master, slave;
+    assert(openpty(&master, &slave, NULL, NULL, NULL) == 0);
+    stream = fdopen(slave, "w");
+    assert(stream && strcmp(axon_color(stream, AXON_BLUE), AXON_BLUE) == 0);
+    assert(setenv("NO_COLOR", "1", 1) == 0 && strcmp(axon_color(stream, AXON_GREEN), "") == 0);
+    assert(setenv("NO_COLOR", "", 1) == 0 && strcmp(axon_color(stream, AXON_BLUE), AXON_BLUE) == 0);
+    assert(setenv("TERM", "dumb", 1) == 0 && strcmp(axon_color(stream, AXON_BLUE), "") == 0);
+    assert(unsetenv("TERM") == 0 && strcmp(axon_color(stream, AXON_BLUE), "") == 0);
+    assert(fclose(stream) == 0 && close(master) == 0);
     stream = fopen("/dev/full", "w");
     assert(stream && setvbuf(stream, NULL, _IONBF, 0) == 0);
     assert(axon_fprintf(stream, "%s", "error") < 0 && axon_output_failed());

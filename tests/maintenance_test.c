@@ -23,6 +23,8 @@ static size_t previews;
 static int messages;
 static int fail_preview;
 static int fail_allocation;
+static int cancel_on_release;
+static int fail_reason_diagnostic;
 
 void *__real_malloc(size_t size);
 
@@ -52,6 +54,28 @@ int __wrap_axon_fprintf(FILE *stream, const char *format, ...)
 axon_privilege_result_t __wrap_axon_privilege_check(int root)
 {
     return(root && !authorized ? AXON_PRIVILEGE_ROOT_REQUIRED : AXON_PRIVILEGE_OK);
+}
+
+alpm_errno_t __real_axon_alpm_transaction_release(axon_alpm_t *core);
+alpm_errno_t __wrap_axon_alpm_transaction_release(axon_alpm_t *core)
+{
+    alpm_errno_t error = __real_axon_alpm_transaction_release(core);
+    if(cancel_on_release) {
+        cancel_on_release = 0;
+        cancel = 1;
+    }
+    return(error);
+}
+
+int __real_alpm_pkg_set_reason(alpm_pkg_t *package, alpm_pkgreason_t reason);
+int __wrap_alpm_pkg_set_reason(alpm_pkg_t *package, alpm_pkgreason_t reason)
+{
+    int status = __real_alpm_pkg_set_reason(package, reason);
+    if(status == 0 && fail_reason_diagnostic) {
+        fail_reason_diagnostic = 0;
+        fail_allocation = 1;
+    }
+    return(status);
 }
 
 static void write_file(const char *path, const char *text)
@@ -260,6 +284,16 @@ int main(void)
     assert(axon_maintenance_reason(config, 1, change, ALPM_PKG_REASON_EXPLICIT, &cancel, &result) == AXON_OPERATION_OK);
     reason(config, "orphan", ALPM_PKG_REASON_EXPLICIT);
     assert(result.diagnostics && result.may_have_changes);
+    cancel_on_release = 1;
+    assert(axon_maintenance_reason(config, 1, change, ALPM_PKG_REASON_DEPEND, &cancel, &result) == AXON_OPERATION_CANCELLED);
+    assert(result.cancelled && result.may_have_changes && access("db/db.lck", F_OK) != 0);
+    reason(config, "orphan", ALPM_PKG_REASON_DEPEND);
+    cancel = 0;
+    fail_reason_diagnostic = 1;
+    assert(axon_maintenance_reason(config, 1, change, ALPM_PKG_REASON_EXPLICIT, &cancel, &result) == AXON_OPERATION_MEMORY);
+    assert(result.diagnostics_incomplete && result.may_have_changes && !result.diagnostics);
+    assert(!fail_reason_diagnostic && !fail_allocation);
+    reason(config, "orphan", ALPM_PKG_REASON_EXPLICIT);
     assert(axon_maintenance_reason(config, 0, change, ALPM_PKG_REASON_EXPLICIT, &cancel, &result) == AXON_OPERATION_ARGUMENT);
 
     package("cache/installed.pkg.tar", "installed", "1-1");
@@ -286,6 +320,13 @@ int main(void)
     assert(lstat("cache/link.pkg.tar", &info) == 0 && S_ISLNK(info.st_mode));
     clean(config, "yes", AXON_OPERATION_OK);
     assert(previews == 0);
+    clean(config, "cancel", AXON_OPERATION_CANCELLED);
+    assert(previews == 0 && result.cancelled && !result.may_have_changes);
+    cancel = 0;
+    cancel_on_release = 1;
+    clean(config, "yes", AXON_OPERATION_CANCELLED);
+    assert(previews == 0 && result.cancelled && !result.may_have_changes);
+    cancel = 0;
     package("cache/approved.pkg.tar", "approved", "1-1");
     write_file("cache/approved.pkg.tar.sig", "signature");
     cli_approval(config, AXON_CLEAN_CACHE, 0);

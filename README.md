@@ -4,8 +4,7 @@
 
 Axon provides a CLI and an ncurses package browser backed by shared transaction
 and approval handling. It can install, remove, upgrade, inspect packages, and
-perform maintenance. It is still in fucking **development**: pacman compatibility and
-recovery handling are incomplete.
+perform maintenance. 
 
 ## Contents
 

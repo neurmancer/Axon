@@ -99,12 +99,14 @@ static void changed(axon_operation_result_t *result, const char *action, const c
     size_t size = strlen(action) + strlen(name) + 3;
     char *text = malloc(size);
     if(text == NULL) {
+        result->diagnostics_incomplete = 1;
         result->status = AXON_OPERATION_MEMORY;
         return;
     }
     snprintf(text, size, "%s: %s", action, name);
     if(alpm_list_append(&result->diagnostics, text) == NULL) {
         free(text);
+        result->diagnostics_incomplete = 1;
         result->status = AXON_OPERATION_MEMORY;
     }
 }
@@ -139,7 +141,8 @@ static void cleanup_log(void *context, alpm_loglevel_t level, const char *format
     }
 }
 
-static axon_operation_status_t finish(axon_alpm_t **core, axon_operation_result_t *result)
+static axon_operation_status_t finish(axon_alpm_t **core, axon_operation_result_t *result,
+    const volatile sig_atomic_t *cancel)
 {
     if(*core != NULL) {
         alpm_option_set_logcb((*core)->handle, cleanup_log, result);
@@ -154,6 +157,12 @@ static axon_operation_status_t finish(axon_alpm_t **core, axon_operation_result_
     if(result->status == AXON_OPERATION_OK
             && (result->backend_error != ALPM_ERR_OK || result->cleanup_error != ALPM_ERR_OK)) {
         result->status = AXON_OPERATION_BACKEND;
+    }
+    if(cancel != NULL && *cancel) {
+        result->cancelled = 1;
+        if(result->status == AXON_OPERATION_OK) {
+            result->status = AXON_OPERATION_CANCELLED;
+        }
     }
     return(result->status);
 }
@@ -173,14 +182,14 @@ axon_operation_status_t axon_maintenance_reason(const axon_config_t *config,
     }
     axon_alpm_t *core = NULL;
     if(!begin(config, &core, result)) {
-        return(finish(&core, result));
+        return(finish(&core, result, cancel));
     }
     alpm_db_t *local = alpm_get_localdb(core->handle);
     for(size_t index = 0; index < count; index++) {
         if(names[index] == NULL || alpm_db_get_pkg(local, names[index]) == NULL) {
             result->backend_error = ALPM_ERR_PKG_NOT_FOUND;
             changed(result, "Installed package not found", names[index] != NULL ? names[index] : "(null)");
-            return(finish(&core, result));
+            return(finish(&core, result, cancel));
         }
     }
     for(size_t index = 0; index < count; index++) {
@@ -204,7 +213,7 @@ axon_operation_status_t axon_maintenance_reason(const axon_config_t *config,
             break;
         }
     }
-    return(finish(&core, result));
+    return(finish(&core, result, cancel));
 }
 
 typedef struct {
@@ -289,7 +298,7 @@ axon_operation_status_t axon_maintenance_clean(const axon_config_t *config,
     axon_alpm_t *core = NULL;
     alpm_list_t *entries = NULL, *paths = NULL, *directories = NULL;
     if(!begin(config, &core, result)) {
-        return(finish(&core, result));
+        return(finish(&core, result, cancel));
     }
     const axon_config_options_t *options = axon_config_options(config);
     if(alpm_db_get_valid(alpm_get_localdb(core->handle)) < 0) {
@@ -468,5 +477,5 @@ done:
     alpm_list_free(directories);
     alpm_list_free_inner(paths, free);
     alpm_list_free(paths);
-    return(finish(&core, result));
+    return(finish(&core, result, cancel));
 }

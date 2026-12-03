@@ -46,7 +46,7 @@ tests/privilege_test.out: tests/privilege_test.c libaxon-alpm.a
 		-Wl,--wrap=getresuid,--wrap=getresgid,--wrap=getauxval -o $@
 
 tests/operation_test.out: tests/operation_test.c libaxon-alpm.a
-	$(CC) $(CPPFLAGS) $(TEST_FLAGS) $(CFLAGS) -UNDEBUG $(LDFLAGS) $< libaxon-alpm.a $(ALPM_LIBS) $(TEST_LIBS) $(LDLIBS) -Wl,--wrap=axon_privilege_check,--wrap=axon_alpm_transaction_release,--wrap=axon_alpm_transaction_commit,--wrap=malloc,--wrap=calloc,--wrap=strdup,--wrap=alpm_list_append,--wrap=alpm_list_append_strdup -o $@
+	$(CC) $(CPPFLAGS) $(TEST_FLAGS) $(CFLAGS) -UNDEBUG $(LDFLAGS) $< libaxon-alpm.a $(ALPM_LIBS) $(TEST_LIBS) $(LDLIBS) -Wl,--wrap=axon_privilege_check,--wrap=axon_alpm_transaction_release,--wrap=axon_alpm_transaction_commit,--wrap=axon_maintenance_writable,--wrap=malloc,--wrap=calloc,--wrap=strdup,--wrap=alpm_list_append,--wrap=alpm_list_append_strdup -o $@
 
 tests/download_driver.out: tests/download_driver.c libaxon-alpm.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG $(LDFLAGS) $< libaxon-alpm.a $(ALPM_LIBS) $(LDLIBS) -Wl,--wrap=axon_privilege_check -o $@
@@ -66,7 +66,7 @@ tests/disk_full.so: tests/disk_full.c
 	$(CC) $(CFLAGS) -fPIC -shared $(LDFLAGS) $< -ldl -o $@
 
 tests/maintenance_test.out: tests/maintenance_test.c src/cli/maintenance.o libaxon-alpm.a
-	$(CC) $(CPPFLAGS) $(TEST_FLAGS) $(CFLAGS) -UNDEBUG $(LDFLAGS) $^ $(ALPM_LIBS) $(TEST_LIBS) $(LDLIBS) -Wl,--wrap=axon_privilege_check,--wrap=axon_fprintf,--wrap=malloc -o $@
+	$(CC) $(CPPFLAGS) $(TEST_FLAGS) $(CFLAGS) -UNDEBUG $(LDFLAGS) $^ $(ALPM_LIBS) $(TEST_LIBS) $(LDLIBS) -Wl,--wrap=axon_privilege_check,--wrap=axon_alpm_transaction_release,--wrap=alpm_pkg_set_reason,--wrap=axon_fprintf,--wrap=malloc -o $@
 
 tests/ui_test.out: tests/ui_test.c src/ui/terminal.o src/cli/query.o src/cli/mutation.o src/cli/maintenance.o libaxon-alpm.a
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG $(LDFLAGS) $^ $(ALPM_LIBS) $(UI_LIBS) $(LDLIBS) -lutil -Wl,--wrap=axon_privilege_check -o $@
@@ -115,8 +115,8 @@ BINDIR ?= $(PREFIX)/bin
 MANDIR ?= $(PREFIX)/share/man
 LICENSEDIR ?= $(PREFIX)/share/licenses/axon
 DESTDIR ?=
-VERSION ?= 0.1.0
-PKGREL ?= 1
+VERSION ?= $(strip $(file <VERSION))
+PKGREL ?= 4
 CARCH ?= $(shell uname -m)
 SOURCE_DATE_EPOCH ?= 0
 PACKAGE = build/axon-$(VERSION)-$(PKGREL)-$(CARCH).pkg.tar.zst
@@ -167,7 +167,7 @@ source-dist:
 	@mkdir -p build
 	tar --sort=name --mtime='@$(SOURCE_DATE_EPOCH)' --owner=0 --group=0 --numeric-owner \
 	--exclude='*.o' --exclude='*.d' --exclude='*.out' --exclude='*.so' --exclude='__pycache__' --transform='s,^,axon-$(VERSION)/,' \
-	--zstd -cf build/axon-$(VERSION).src.tar.zst Makefile LICENSE src man tests
+	--zstd -cf build/axon-$(VERSION).src.tar.zst Makefile VERSION LICENSE src man tests
 
 .PHONY: test-c sanitize
 
@@ -201,7 +201,7 @@ tests/privileged_test.out: tests/privileged_test.c tests/root_fixture.c tests/ro
 	$(CC) $(CPPFLAGS) $(TEST_FLAGS) $(CFLAGS) -UNDEBUG $(LDFLAGS) $< tests/root_fixture.c libaxon-alpm.a $(ALPM_LIBS) $(LDLIBS) -o $@
 
 tests/output_test.out: tests/output_test.c src/ui/output.o
-	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG $(LDFLAGS) $^ $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG $(LDFLAGS) $^ $(LDLIBS) -lutil -o $@
 
 test test-c: tests/output_test.out
 

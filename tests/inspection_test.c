@@ -263,6 +263,11 @@ int main(void)
     alpm_pkg_t *package = NULL;
     assert(axon_alpm_local_package(core, "alpha", &package) == ALPM_ERR_OK);
     assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_OK);
+    write_text("db/local/alpha-1-1/desc", "%NAME%\nalpha\n\n%VERSION%\n1-1\n\n%DESC%\nContains %NAME%\n\n");
+    assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_OK);
+    write_text("db/local/alpha-1-1/desc", "%NAME%\nalpha\n\n%VERSION%\n1-1\n\n%NAME%\nalpha\n\n");
+    assert(axon_maintenance_check(core, message, NULL) == ALPM_ERR_DB_INVALID);
+    write_text("db/local/alpha-1-1/desc", alpha);
     write_text("root/etc/config", "user configuration");
     assert(axon_maintenance_files(core, package, 1, 1, message, NULL) == ALPM_ERR_OK);
     assert(strstr(diagnostics, "modified backup configuration") && strstr(diagnostics, "alpha:") && strstr(diagnostics, "root/etc/config"));

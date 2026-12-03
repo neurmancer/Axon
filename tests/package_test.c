@@ -31,7 +31,7 @@ static void inspect(const char *path, int source)
     assert(archive_read_support_format_all(archive) == ARCHIVE_OK);
     assert(archive_read_open_filename(archive, path, 10240) == ARCHIVE_OK);
     struct archive_entry *entry;
-    int code, executable = 0, metadata = 0, license = 0, manual = 0, makefile = 0;
+    int code, executable = 0, metadata = 0, license = 0, manual = 0, makefile = 0, version = 0;
     while((code = archive_read_next_header(archive, &entry)) == ARCHIVE_OK) {
         const char *name = archive_entry_pathname(entry);
         assert(name[0] != '/' && strstr(name, "../") == NULL && strstr(name, "/.git/") == NULL);
@@ -43,6 +43,7 @@ static void inspect(const char *path, int source)
             assert(size < 2 || strcmp(name + size - 2, ".o") != 0);
             assert(size < 4 || strcmp(name + size - 4, ".out") != 0);
             makefile |= strcmp(name, "axon-0.1.0/Makefile") == 0;
+            version |= strcmp(name, "axon-0.1.0/VERSION") == 0;
             continue;
         }
         assert(strstr(name, "tests/") == NULL);
@@ -63,7 +64,7 @@ static void inspect(const char *path, int source)
         license += strcmp(name, "usr/share/licenses/axon/LICENSE") == 0;
     }
     assert(code == ARCHIVE_EOF);
-    assert(source ? makefile : executable == 1 && metadata == 1 && manual == 1 && license == 1);
+    assert(source ? makefile && version : executable == 1 && metadata == 1 && manual == 1 && license == 1);
     assert(archive_read_free(archive) == ARCHIVE_OK);
 }
 
